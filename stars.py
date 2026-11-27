@@ -47,7 +47,7 @@ CONFIG = {
     }
 }
 
-MONGO_URI = "YOUR_MONGO_URI"
+MONGO_URI = "mongodb+srv://Cricket_231:Rohit1616%40@zolmdho.mongodb.net/?appName=Cluster0"
 client = MongoClient(MONGO_URI)
 db = client["StarGift55BotDB"]
 users_col = db["users"]
