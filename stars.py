@@ -1565,7 +1565,7 @@ def got_payment(message):
             users_col.update_one({"_id": user_id}, {"$set": {"bought_heart": True}})
 
         if amount == 7:
-            auto_comment = "A small gift by @redcube. Join today and earn and win money. Contact @Cinex"
+            auto_comment = "Buy gifts from @Durov_giftapp starting price 7 stars."
             threading.Thread(target=send_real_telegram_gift, args=(message.chat.id, gift_name, amount, auto_comment)).start()
         else:
             markup = kb([("Skip Comment", f"skip|{gift_name}|{amount}", "primary")])
