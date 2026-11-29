@@ -23,7 +23,7 @@ if sys.platform == "android":
 # ========================================
 
 CONFIG = {
-    "BOT_TOKEN": os.getenv("BOT_TOKEN", "YOUR_BOT_TOKEN"),
+    "BOT_TOKEN": os.getenv("BOT_TOKEN", "9123305329:AAHKu6ShuWBtgyl1ScGYnnsNKyhdmwhBtK8"),
     "ADMIN_ID": int(os.getenv("ADMIN_ID", "8686340235")),
     "BOT_USERNAME": os.getenv("BOT_USERNAME", "Durov_giftapp"),
 
