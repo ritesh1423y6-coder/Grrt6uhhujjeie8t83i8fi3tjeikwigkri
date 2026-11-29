@@ -53,9 +53,9 @@ CONFIG = {
     }
 }
 
-MONGO_URI = os.getenv("MONGO_URI") or os.getenv("MONGODB_URI") or "YOUR_MONGO_URI"
+MONGO_URI = os.getenv("mongodb+srv://Cricket_231:Rohit1616%40@zolmdho.mongodb.net/?appName=Cluster0") or os.getenv("mongodb+srv://Cricket_231:Rohit1616%40@zolmdho.mongodb.net/?appName=Cluster0") or "mongodb+srv://Cricket_231:Rohit1616%40@zolmdho.mongodb.net/?appName=Cluster0"
 client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=10000)
-db = client["StarGift55BotDB"]
+db = client["StarGift55B6otDB"]
 users_col = db["users"]
 promos_col = db["promos"]
 gifts_catalog_col = db["gifts_catalog"]
