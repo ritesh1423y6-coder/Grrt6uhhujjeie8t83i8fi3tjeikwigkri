@@ -1,3 +1,5 @@
+import os
+import sys
 import telebot
 from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton, LabeledPrice, InlineQueryResultArticle, InputTextMessageContent
 from telebot.apihelper import ApiTelegramException
@@ -10,16 +12,20 @@ import random
 import uuid
 import re
 
-# === PYDROID 3 DNS FIX ===
-import dns.resolver
-dns.resolver.default_resolver = dns.resolver.Resolver(configure=False)
-dns.resolver.default_resolver.nameservers = ['8.8.8.8', '1.1.1.1']
-# ==========================
+# === PYDROID 3 DNS FIX (ANDROID ONLY) ===
+if sys.platform == "android":
+    try:
+        import dns.resolver
+        dns.resolver.default_resolver = dns.resolver.Resolver(configure=False)
+        dns.resolver.default_resolver.nameservers = ['8.8.8.8', '1.1.1.1']
+    except Exception:
+        pass
+# ========================================
 
 CONFIG = {
-    "BOT_TOKEN": "9123305329:AAHKu6ShuWBtgyl1ScGYnnsNKyhdmwhBtK8",
-    "ADMIN_ID": 8686340235,
-    "BOT_USERNAME": "Durov_giftapp",
+    "BOT_TOKEN": os.getenv("BOT_TOKEN", "YOUR_BOT_TOKEN"),
+    "ADMIN_ID": int(os.getenv("ADMIN_ID", "8686340235")),
+    "BOT_USERNAME": os.getenv("BOT_USERNAME", "Durov_giftapp"),
 
     "TEXT_EMOJI": {
         "CHICK": "5282918917788935437",
@@ -47,8 +53,8 @@ CONFIG = {
     }
 }
 
-MONGO_URI = "mongodb+srv://Cricket_231:Rohit1616%40@zolmdho.mongodb.net/?appName=Cluster0"
-client = MongoClient(MONGO_URI)
+MONGO_URI = os.getenv("MONGO_URI") or os.getenv("MONGODB_URI") or "YOUR_MONGO_URI"
+client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=10000)
 db = client["StarGift55BotDB"]
 users_col = db["users"]
 promos_col = db["promos"]
@@ -76,21 +82,33 @@ default_gifts = [
     {"name": "Heart", "id": CONFIG["REAL_GIFT_IDS"]["Heart"], "price": 7}
 ]
 
-if gifts_catalog_col.count_documents({}) == 0:
-    gifts_catalog_col.insert_many(default_gifts)
-else:
-    for g in default_gifts:
-        gifts_catalog_col.update_one(
-            {"name": {"$regex": f"^{g['name']}$", "$options": "i"}},
-            {"$set": {"id": g["id"], "price": g["price"]}},
-            upsert=False
-        )
+GIFTS_CACHE = list(default_gifts)
 
-GIFTS_CACHE = []
 def refresh_gifts_cache():
     global GIFTS_CACHE
-    GIFTS_CACHE = list(gifts_catalog_col.find())
-refresh_gifts_cache()
+    try:
+        items = list(gifts_catalog_col.find())
+        if items:
+            GIFTS_CACHE = items
+    except Exception as e:
+        print(f"Gifts cache refresh warning: {e}")
+
+def init_gifts_catalog():
+    try:
+        if gifts_catalog_col.count_documents({}) == 0:
+            gifts_catalog_col.insert_many(default_gifts)
+        else:
+            for g in default_gifts:
+                gifts_catalog_col.update_one(
+                    {"name": {"$regex": f"^{g['name']}$", "$options": "i"}},
+                    {"$set": {"id": g["id"], "price": g["price"]}},
+                    upsert=False
+                )
+        refresh_gifts_cache()
+    except Exception as e:
+        print(f"MongoDB startup catalog error: {e}")
+
+init_gifts_catalog()
 
 def parse_chat_target(raw: str):
     s = raw.strip()
@@ -208,7 +226,9 @@ LANG = {
         "topup_text": "Choose a top-up amount or enter your own number of stars below:",
         "gift_text": f"<tg-emoji emoji-id='{TE['GIFT']}'>🎁</tg-emoji> <b>Gift Catalog</b>\n\nChoose a gift to buy for yourself:",
         "promo_text": f"<tg-emoji emoji-id='{TE['STAR']}'>⭐️</tg-emoji> <tg-emoji emoji-id='{TE['TICKET']}'>🎟</tg-emoji> <b>Enter your Promo Code:</b>\n\nPlease send the promo code in the chat below.",
+        "luck_hub_text": f"<tg-emoji emoji-id='{TE['LUCK']}'>🍀</tg-emoji> <b>Luck Games</b>\n\nChoose a game mode to play and win Stars or Gifts:",
         "luck_text": f"<tg-emoji emoji-id='{TE['LUCK']}'>🍀</tg-emoji> <b>Slot Game</b>\n\nRoll the slot and win big rewards!\n\n<tg-emoji emoji-id='{TE['DOWN']}'>👇</tg-emoji> Select your bet:",
+        "dice_text": f"<tg-emoji emoji-id='{TE['WIN']}'>🎲</tg-emoji> <b>Dice Prediction Game</b>\n\nPredict the dice roll and win <b>1.9x</b> your bet!\n• <b>Odd:</b> 1, 3, 5\n• <b>Even:</b> 2, 4, 6\n• <b>Under (Low):</b> 1, 2, 3\n• <b>High (Over):</b> 4, 5, 6\n\n<tg-emoji emoji-id='{TE['DOWN']}'>👇</tg-emoji> Choose a bet amount or send your own number:",
         "btn_profile": "Profile", "btn_send_gift": "Buy Gift", "btn_luck": "Luck",
         "btn_help": "Help", "btn_lang": "Russian", "btn_topup": "Top Up",
         "btn_promo": "Promos", "btn_back": "Back", "btn_cancel": "Cancel",
@@ -220,7 +240,9 @@ LANG = {
         "topup_text": "Выберите сумму пополнения или введите свое количество звезд ниже:",
         "gift_text": f"<tg-emoji emoji-id='{TE['GIFT']}'>🎁</tg-emoji> <b>Каталог Подарков</b>\n\nВыберите подарок для себя:",
         "promo_text": f"<tg-emoji emoji-id='{TE['STAR']}'>⭐️</tg-emoji> <tg-emoji emoji-id='{TE['TICKET']}'>🎟</tg-emoji> <b>Введите ваш промокод:</b>\n\nОтправьте код ниже.",
+        "luck_hub_text": f"<tg-emoji emoji-id='{TE['LUCK']}'>🍀</tg-emoji> <b>Игры на удачу</b>\n\nВыберите режим игры:",
         "luck_text": f"<tg-emoji emoji-id='{TE['LUCK']}'>🍀</tg-emoji> <b>Слот Игра</b>\n\nКрути слот и выигрывай!\n\n<tg-emoji emoji-id='{TE['DOWN']}'>👇</tg-emoji> Выберите ставку:",
+        "dice_text": f"<tg-emoji emoji-id='{TE['WIN']}'>🎲</tg-emoji> <b>Игра в Кости</b>\n\nУгадай исход броска и выиграй <b>1.9x</b>!\n• <b>Odd (Нечет):</b> 1, 3, 5\n• <b>Even (Чет):</b> 2, 4, 6\n• <b>Under (Меньше):</b> 1, 2, 3\n• <b>High (Больше):</b> 4, 5, 6\n\n<tg-emoji emoji-id='{TE['DOWN']}'>👇</tg-emoji> Выберите ставку или введите сумму:",
         "btn_profile": "Профиль", "btn_send_gift": "Подарок", "btn_luck": "Удача",
         "btn_help": "Помощь", "btn_lang": "English", "btn_topup": "Пополнить",
         "btn_promo": "Промокоды", "btn_back": "Назад", "btn_cancel": "Отмена",
@@ -264,8 +286,28 @@ def kb(*rows):
 def main_menu_kb(l):
     return kb(
         [("Profile", "menu_profile", "primary"), ("Buy Gift", "menu_gifts", "success")],
-        [("Giveaway", "menu_giveaway", "primary"), ("Luck", "menu_luck", None)],
+        [("Giveaway", "menu_giveaway", "primary"), ("Luck", "menu_luck_hub", "success")],
         [("Help", "https://t.me/Cinex", "danger"), ("Switch Lang", "switch_lang", "primary")]
+    )
+
+def luck_hub_kb(l):
+    return kb(
+        [("Dice Game", "menu_dice", "success"), ("Slot Game", "menu_luck", "primary")],
+        [("Back", "menu_main", "danger")]
+    )
+
+def dice_bet_kb(l):
+    return kb(
+        [("10", "diceamt_10", "primary"), ("15", "diceamt_15", None)],
+        [("30", "diceamt_30", "success"), ("50", "diceamt_50", "primary")],
+        [("Back", "menu_luck_hub", "danger")]
+    )
+
+def dice_predict_kb(bet, l):
+    return kb(
+        [("Odd (1,3,5)", f"diceroll_{bet}_odd", "primary"), ("Even (2,4,6)", f"diceroll_{bet}_even", "primary")],
+        [("Under (1-3)", f"diceroll_{bet}_under", "success"), ("High (4-6)", f"diceroll_{bet}_high", "success")],
+        [("Back", "menu_dice", "danger")]
     )
 
 def profile_kb(l):
@@ -275,7 +317,7 @@ def topup_kb(l):
     return kb([("25", "pay_25", "primary"), ("50", "pay_50", None)], [("100", "pay_100", "success"), ("150", "pay_150", "primary")], [("Cancel", "menu_profile", "danger")])
 
 def luck_kb(l):
-    return kb([("10", "slot_10", "primary"), ("15", "slot_15", None)], [("30", "slot_30", "success")], [("Back", "menu_main", "danger")])
+    return kb([("10", "slot_10", "primary"), ("15", "slot_15", None)], [("30", "slot_30", "success")], [("Back", "menu_luck_hub", "danger")])
 
 def slot_options_kb(bet, l):
     rows = []
@@ -1372,11 +1414,57 @@ def callback_handler(call):
             except Exception:
                 pass
 
+        elif data == "menu_luck_hub":
+            try:
+                bot.edit_message_text(LANG[lang]["luck_hub_text"], chat_id, call.message.message_id, reply_markup=luck_hub_kb(lang))
+            except Exception:
+                pass
+
         elif data == "menu_luck":
             try:
                 bot.edit_message_text(LANG[lang]["luck_text"], chat_id, call.message.message_id, reply_markup=luck_kb(lang))
             except Exception:
                 pass
+
+        elif data == "menu_dice":
+            try:
+                msg = bot.edit_message_text(LANG[lang]["dice_text"], chat_id, call.message.message_id, reply_markup=dice_bet_kb(lang))
+                bot.register_next_step_handler(msg, process_custom_dice_bet, lang)
+            except Exception:
+                pass
+
+        elif data.startswith("diceamt_"):
+            bet = int(data.split("_")[1])
+            if user["balance"] < bet:
+                return bot.answer_callback_query(call.id, "Insufficient balance!", show_alert=True)
+            try:
+                bot.edit_message_text(
+                    f"🎲 <b>Dice Prediction ({bet} ⭐️)</b>\n\nChoose your prediction (1.9x payout):",
+                    chat_id, call.message.message_id, reply_markup=dice_predict_kb(bet, lang)
+                )
+            except Exception:
+                pass
+
+        elif data.startswith("diceroll_"):
+            parts = data.split("_")
+            bet = int(parts[1])
+            choice = parts[2]  # odd, even, under, high
+
+            if user["balance"] < bet:
+                return bot.answer_callback_query(call.id, "Insufficient balance!", show_alert=True)
+
+            update_balance(user_id, -bet)
+            update_house_bal(bet)
+            try:
+                bot.edit_message_text(f"🎲 Rolling dice for <b>{bet} ⭐️</b> on <b>{choice.upper()}</b>...", chat_id=chat_id, message_id=call.message.message_id)
+            except Exception:
+                pass
+            dice_msg = bot.send_dice(chat_id, emoji="🎲")
+            threading.Thread(
+                target=process_dice_result,
+                args=(chat_id, user_id, call.from_user.first_name, bet, choice, dice_msg.dice.value)
+            ).start()
+            return
 
         elif data.startswith("slot_"):
             bet = int(data.split("_")[1])
@@ -1415,7 +1503,7 @@ def callback_handler(call):
                     pass
 
                 if amount == 7:
-                    auto_comment = "A small gift by @redcube. Join today and earn and win money. Contact @Cinex"
+                    auto_comment = "Buy gifts from @Durov_giftapp starting price 7 stars"
                     threading.Thread(target=send_real_telegram_gift, args=(chat_id, gift_name, amount, auto_comment)).start()
                 else:
                     markup = kb([("Skip Comment", f"skip|{gift_name}|{amount}", "primary")])
@@ -1438,6 +1526,62 @@ def callback_handler(call):
 
     except Exception as e:
         print(f"Error in Callback: {e}")
+
+# ==========================================
+# DICE GAME PROCESSORS
+# ==========================================
+def process_custom_dice_bet(message, lang):
+    safe_delete(message.chat.id, message.message_id)
+    if not message.text or not message.text.strip().isdigit():
+        return
+    bet = int(message.text.strip())
+    if bet < 1:
+        return bot.send_message(message.chat.id, f"<tg-emoji emoji-id='{TE['ERROR']}'>❌</tg-emoji> Minimum bet is 1 ⭐️")
+    user = get_user(message.from_user.id)
+    if user["balance"] < bet:
+        return bot.send_message(message.chat.id, f"<tg-emoji emoji-id='{TE['ERROR']}'>❌</tg-emoji> Insufficient balance! You have {user['balance']} ⭐️.")
+    bot.send_message(
+        message.chat.id,
+        f"🎲 <b>Dice Prediction ({bet} ⭐️)</b>\n\nChoose your prediction (1.9x payout):",
+        reply_markup=dice_predict_kb(bet, lang)
+    )
+
+def process_dice_result(chat_id, user_id, first_name, bet, choice, dice_value):
+    time.sleep(3.5)
+    is_win = False
+    if choice == "odd" and dice_value in (1, 3, 5):
+        is_win = True
+    elif choice == "even" and dice_value in (2, 4, 6):
+        is_win = True
+    elif choice == "under" and dice_value in (1, 2, 3):
+        is_win = True
+    elif choice == "high" and dice_value in (4, 5, 6):
+        is_win = True
+
+    if is_win:
+        payout = max(bet + 1, int(round(bet * 1.9)))
+        update_balance(user_id, payout)
+        update_house_bal(-payout)
+        bot.send_message(
+            chat_id,
+            f"<tg-emoji emoji-id='{TE['WIN']}'>🎉</tg-emoji> <b>YOU WON!</b>\n\n"
+            f"🎲 Dice Rolled: <b>{dice_value}</b> ({choice.upper()})\n"
+            f"💰 Payout: <b>+{payout} ⭐️</b>"
+        )
+    else:
+        bot.send_message(
+            chat_id,
+            f"<tg-emoji emoji-id='{TE['LOSE']}'>😢</tg-emoji> <b>You Lost!</b>\n\n"
+            f"🎲 Dice Rolled: <b>{dice_value}</b> (You picked {choice.upper()})\n"
+            f"💸 Lost: <b>{bet} ⭐️</b>"
+        )
+
+    user = get_user(user_id)
+    bot.send_message(
+        chat_id,
+        get_start_text(user["lang"], first_name, user["balance"]),
+        reply_markup=main_menu_kb(user["lang"])
+    )
 
 # ==========================================
 # PROCESS CUSTOM TOPUP
@@ -1565,7 +1709,7 @@ def got_payment(message):
             users_col.update_one({"_id": user_id}, {"$set": {"bought_heart": True}})
 
         if amount == 7:
-            auto_comment = "Buy gifts from @Durov_giftapp starting price 7 stars."
+            auto_comment = "Buy gifts from @Durov_giftapp starting price 7 stars"
             threading.Thread(target=send_real_telegram_gift, args=(message.chat.id, gift_name, amount, auto_comment)).start()
         else:
             markup = kb([("Skip Comment", f"skip|{gift_name}|{amount}", "primary")])
@@ -1614,5 +1758,5 @@ def giveaway_worker():
 
 threading.Thread(target=giveaway_worker, daemon=True).start()
 
-print("🚀 Fully Loaded Premium Styled Bot (with Giveaways) is running...")
+print("🚀 Fully Loaded Premium Styled Bot (with Giveaways & Dice Game) is running...")
 bot.infinity_polling(skip_pending=True)
